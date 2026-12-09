@@ -32,9 +32,10 @@
 </div></section>
 <script>
 (function(){var q=new URLSearchParams(location.search),ve=q.get('ve')||'0';
-if(ve==='199'||ve==='499'){document.getElementById('ty-tag').textContent='Đã nhận đăng ký vé '+(ve==='499'?'VIP 499k':'199k');
+if(ve==='199'||ve==='899'){document.getElementById('ty-tag').textContent='Đã nhận đăng ký vé '+(ve==='899'?'VIP 899k':'199k');
 document.getElementById('ty-h').textContent='Vào nhóm Zalo để nhận mã QR thanh toán.';
-document.getElementById('ty-p').textContent='Đội Freedom nhắn mã QR chuyển khoản cho bạn qua Zalo trong 24 giờ. Nhận tiền xong, bạn được xác nhận hạng vé và nhận '+(ve==='499'?'ebook, bộ 10 skill, template SOP và lịch tư vấn riêng 30 phút.':'bản ghi hình và tài liệu sau buổi học.');}
+document.getElementById('ty-p').textContent='Đội Freedom nhắn mã QR chuyển khoản cho bạn qua Zalo trong 24 giờ. Nhận tiền xong, bạn được xác nhận hạng vé và nhận '+(ve==='899'?'ebook, bộ 10 skill, template SOP và lịch tư vấn riêng 30 phút.':'bản ghi hình và tài liệu sau buổi học.');}
+if(q.get('tv')==='1'){var li=document.createElement('li');li.textContent='Anh chị đã đăng ký tư vấn triển khai: đội Freedom sẽ liên hệ qua Zalo sau workshop để trao đổi theo đúng ngành và quy mô anh chị đã điền.';document.getElementById('ty-list').appendChild(li);}
 document.getElementById('joinzalo').addEventListener('click',function(){if(window.fbq)fbq('trackCustom','JoinZalo',{ve:ve,v:q.get('v')});});})();
 </script>
 </body></html>

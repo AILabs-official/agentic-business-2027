@@ -40,19 +40,82 @@
     });
   });
 
-  // form đăng ký
+  // video demo YouTube + chương
+  document.querySelectorAll('.player[data-yt]').forEach(function(pl){
+    var yt = pl.getAttribute('data-yt'), chs = pl.nextElementSibling;
+    function play(t){
+      var src = 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&start=' + (t|0);
+      var f = pl.querySelector('iframe');
+      if (f) f.src = src; else pl.insertAdjacentHTML('beforeend', '<iframe src="' + src + '" title="Demo Freedom Agentic OS" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>');
+      if (window.fbq) fbq('trackCustom', 'PlayDemo', {t: t|0, v: VARIANT});
+    }
+    var b = pl.querySelector('.play'); if (b) b.addEventListener('click', function(){ play(0); });
+    if (chs && chs.classList.contains('chapters')) chs.querySelectorAll('button').forEach(function(c){
+      c.addEventListener('click', function(){
+        chs.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); c.classList.add('on');
+        pl.scrollIntoView({behavior: 'smooth', block: 'center'}); play(+c.getAttribute('data-t'));
+      });
+    });
+  });
+
+  // chấm điểm khách: A = nên gọi tư vấn sớm, B = chăm trong nhóm, C = học viên phổ thông
+  function score(d){
+    var p = 0, idx = function(list, v){ var i = list.indexOf(v); return i < 0 ? 0 : i; };
+    p += [0, 1, 2, 3, 3][idx(['Chỉ mình tôi','2–5 người','6–20 người','21–50 người','Trên 50 người'], d.quymo)];
+    p += [0, 1, 2, 3, 3][idx(['Chưa chi cho marketing','Dưới 10 triệu','10–50 triệu','50–200 triệu','Trên 200 triệu'], d.chiphi)];
+    p += [0, 0, 1, 2, 3, 3][idx(['Chưa có doanh thu','Dưới 100 triệu','100–500 triệu','500 triệu – 2 tỷ','2–10 tỷ','Trên 10 tỷ'], d.doanhthu)];
+    if (/^(Chủ|Quản lý)/.test(d.vaitro || '')) p += 1;
+    if (/^Có/.test(d.tuvan || '')) p += 2;
+    p += d.ve === '899' ? 2 : d.ve === '199' ? 1 : 0;
+    return {diem: p, hang: p >= 9 ? 'A' : p >= 5 ? 'B' : 'C'};
+  }
+
+  function send(data){
+    if (!LEAD_ENDPOINT) return Promise.resolve();
+    return fetch(LEAD_ENDPOINT, {method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data), keepalive: true}).catch(function(){});
+  }
+
+  // form đăng ký 2 bước: bước 1 giữ chỗ, bước 2 thông tin doanh nghiệp để lọc khách
   document.querySelectorAll('form.lf').forEach(function(f){
+    var q1 = f.querySelector('.q1'), q2 = f.querySelector('.q2'), btn = f.querySelector('button[type=submit]'), back = f.querySelector('.back'), err = f.querySelector('.err');
+    var lead = {};
+    function fail(msg){ if (err) { err.textContent = msg; err.style.display = 'block'; } }
+    function collect(){
+      var d = {}; new FormData(f).forEach(function(v, k){ v = String(v).trim(); d[k] = d[k] ? d[k] + '; ' + v : v; }); return d;
+    }
+    if (q2) q2.addEventListener('change', function(e){ var t = e.target; t.classList.remove('bad'); var fs = t.closest('.fq'); if (fs) fs.classList.remove('bad'); });
+    if (back) back.addEventListener('click', function(){ q2.hidden = true; q1.hidden = false; back.hidden = true; btn.textContent = 'Tiếp tục →'; if (err) err.style.display = 'none'; });
     f.addEventListener('submit', function(ev){
       ev.preventDefault();
-      var data = {}; new FormData(f).forEach(function(v, k){ data[k] = String(v).trim(); });
-      var err = f.querySelector('.err'), phone = (data.sdt || '').replace(/[\s.\-]/g, '');
-      if (!data.ten || !/^(\+?84|0)\d{9}$/.test(phone)) { if (err) { err.textContent = 'Anh chị kiểm tra lại họ tên và số Zalo (10 số).'; err.style.display = 'block'; } return; }
-      data.sdt = phone; data.ve = data.ve || '0'; data.landing = VARIANT; data.luc = new Date().toISOString();
-      try { localStorage.setItem('ab27_lead', JSON.stringify(data)); } catch(e){}
-      if (window.fbq) fbq('track', 'Lead', {content_name: 'ab27-' + VARIANT, value: Number(data.ve) * 1000, currency: 'VND'});
-      var go = function(){ location.href = '../cam-on/?ve=' + encodeURIComponent(data.ve) + '&v=' + VARIANT; };
-      if (LEAD_ENDPOINT) { fetch(LEAD_ENDPOINT, {method: 'POST', mode: 'no-cors', body: JSON.stringify(data)}).finally(go); setTimeout(go, 2500); }
-      else go();
+      if (err) err.style.display = 'none';
+      var data = collect();
+      if (!q2 || q2.hidden) {
+        var phone = (data.sdt || '').replace(/[\s.\-]/g, '');
+        if (!data.ten || !/^(\+?84|0)\d{9}$/.test(phone)) return fail('Anh chị kiểm tra lại họ tên và số Zalo (10 số).');
+        lead = {ten: data.ten, sdt: phone, email: data.email || '', ve: data.ve || '0', landing: VARIANT, buoc: 1, luc: new Date().toISOString(), nguon: location.search.slice(1)};
+        try { localStorage.setItem('ab27_lead', JSON.stringify(lead)); } catch(e){}
+        send(lead); // lưu ngay bước 1, lỡ khách bỏ dở bước 2
+        if (window.fbq) fbq('trackCustom', 'LeadStep1', {v: VARIANT, ve: lead.ve});
+        if (!q2) return finish(lead);
+        q1.hidden = true; q2.hidden = false; if (back) back.hidden = false;
+        btn.textContent = btn.getAttribute('data-final') || 'Gửi đăng ký';
+        var top = f.getBoundingClientRect().top + scrollY - 90; scrollTo({top: top, behavior: 'smooth'});
+        return;
+      }
+      var miss = [];
+      q2.querySelectorAll('select[required]').forEach(function(s){ s.classList.toggle('bad', !s.value); if (!s.value) miss.push(s); });
+      q2.querySelectorAll('.fq[data-req]').forEach(function(fs){ var ok = !!fs.querySelector('input:checked'); fs.classList.toggle('bad', !ok); if (!ok) miss.push(fs); });
+      if (miss.length) { miss[0].scrollIntoView({behavior: 'smooth', block: 'center'}); return fail('Anh chị trả lời giúp các câu được tô đỏ (còn ' + miss.length + ' câu).'); }
+      ['nganh','vaitro','quymo','doanhthu','chiphi','muctieu','ai','khokhan','tuvan'].forEach(function(k){ lead[k] = data[k] || ''; });
+      var sc = score(lead); lead.diem = sc.diem; lead.hang = sc.hang; lead.buoc = 2; lead.luc = new Date().toISOString();
+      try { localStorage.setItem('ab27_lead', JSON.stringify(lead)); } catch(e){}
+      btn.disabled = true; btn.textContent = 'Đang gửi…';
+      finish(lead);
     });
+    function finish(d){
+      if (window.fbq) fbq('track', 'Lead', {content_name: 'ab27-' + VARIANT, content_category: d.hang || '', value: Number(d.ve) * 1000, currency: 'VND'});
+      var done = false, go = function(){ if (done) return; done = true; location.href = '../cam-on/?ve=' + encodeURIComponent(d.ve) + '&v=' + VARIANT + (/^Có/.test(d.tuvan || '') ? '&tv=1' : ''); };
+      send(d).then(go); setTimeout(go, 2500);
+    }
   });
 })();
